@@ -95,3 +95,6 @@ back to the session picture.
 - Respect the group's standing style exclusions in every concept, including revisions.
 - Never present text review as a listening judgement; say what was actually checked.
 - Plain hyphens, no em/en dashes.
+
+Since Skaldkeep 0.5.0, making a recap player-visible can notify players immediately when its
+session is already visible. Do not toggle `visible_to_players` just to refresh lyrics or audio.

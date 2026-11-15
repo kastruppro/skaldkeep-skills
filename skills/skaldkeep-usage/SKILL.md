@@ -103,6 +103,15 @@ another batch, or a `stale` one, must be reviewed in the web app first.
   `character`, `item_role: personal` + `owner`); `visibility: personal` is access control,
   not ownership.
 
+## Player notifications (0.5.0)
+
+Drafts never notify. Publishing newly visible pages, revealing hidden pages, making recaps
+player-visible, and sharing personal notes notify newly eligible readers (optional email).
+Edits to already-visible pages do not. Publish one session batch once, only when explicitly
+asked, so its new content is grouped per recipient. Recaps are direct writes: setting
+`visible_to_players=true` can notify immediately on an already-visible session.
+See [references/mcp-tools.md](references/mcp-tools.md#player-notifications-skaldkeep-050).
+
 ## Snapshots and "what changed"
 
 - `create_campaign_snapshot(campaign_slug, name="After Session 12")` pins every document's
@@ -126,7 +135,7 @@ another batch, or a `stale` one, must be reviewed in the web app first.
   session page's `portrait` unless `upsert_recap(cover=<image filename>)` sets its own. Read media with
   `list_media` / `get_media` (signed download links).
 - "When do we play next / who is away?": `get_play_schedule` (read-only; the schedule itself
-  is edited in the web app).
+  is edited in the web app; the account-wide calendar feed is configured there too).
 - Bodies use H2 sections (`## Summary`, `## Events`); the app builds navigation from them.
 - Use plain hyphens rather than em/en dashes in text you write.
 - Use only tools the connected server lists. A missing tool means an older server: do the

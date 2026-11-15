@@ -11,7 +11,7 @@ exactly as they do in the web app. Denied calls name the missing capability. A t
 scoped to one campaign or left unscoped (all campaigns); an out-of-scope `campaign_slug`
 resolves as not-found.
 
-> Snapshot of the Skaldkeep server's tool definitions (52 tools, checked 2026-11-07 against server 0.4.0). Treat the
+> Snapshot of the Skaldkeep server's tool definitions (52 tools, checked 2026-11-16 against server 0.5.0 (FastMCP 4.2)). Treat the
 > live server's instructions and each tool's own description as authoritative if they differ,
 > and use only the tools the connected server actually lists - a self-hosted instance may be older.
 
@@ -143,3 +143,22 @@ A transcript made elsewhere enters the same flow through `upload_transcript`.
 `list_facet_values` -> agree the mapping with the user -> `normalize_facet_values(dry_run=true)`
 -> `normalize_facet_values`. One field per call; reuse one `batch_label` for a multi-field
 cleanup. The **skaldkeep-facet-cleanup** skill walks through it.
+
+## Player notifications (Skaldkeep 0.5.0)
+
+Draft writes never notify. Publishing newly visible pages, revealing a published `dm_only`
+page as `player`, making a recap player-visible (including via its session page), and adding
+personal-note audience members trigger notifications for newly eligible readers, except the
+actor. Editing already-visible documents does not notify. These service hooks apply equally
+to MCP and the web app; there is no notification tool to call.
+
+Use one `batch_label` per session and, only when explicitly authorized, call
+`publish_staging_batch` once for that batch. Its newly visible subjects are grouped into one
+inbox entry per recipient, with optional email according to preferences. Publishing page by
+page can produce separate notifications. Recaps are direct writes: changing
+`visible_to_players` from false to true can notify immediately if the session is already
+player-visible. Do not toggle visibility just to refresh content.
+
+Live starts and play-schedule reminders/changes also notify through the app. The account-wide
+calendar feed is configured in the web app; `get_play_schedule` remains read-only. No MCP
+tools were added or renamed for notifications or the account-wide feed.

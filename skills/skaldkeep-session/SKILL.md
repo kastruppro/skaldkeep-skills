@@ -125,7 +125,9 @@ Details and the "not a real quest" case: [references/workflow.md](references/wor
 
 Generate all content first, then write it together. Prefer one `upsert_documents` call (up to
 50 docs, atomic) with `batch_label="Session 12"`; otherwise parallel `upsert_document` calls
-with the same label. Keep `publish=false`.
+with the same label. Keep `publish=false`. Drafts never notify players. Since 0.5.0,
+publishing newly visible content notifies players; publish the whole batch once, only on an
+explicit request, so notifications are grouped instead of sent page by page.
 
 | Artifact | Target | Template |
 |----------|--------|----------|
@@ -156,7 +158,9 @@ upsert_recap(campaign_slug=<ref>, session_slug="session-12", kind="narration",
              title="Previously On - Session 12", text="<100-150 word script>")
 ```
 
-Recaps are not staged but stay hidden until the session document is published. Audio is
+Recaps are not staged but stay hidden until the session document is published. On an already
+player-visible session, changing `visible_to_players` from false to true can notify players
+immediately; do not toggle it merely to update recap text. Audio is
 uploaded by a human in the web app. The recap's cover is the session page's `portrait`, so do
 not pass `cover` unless the user gives a separate image.
 
