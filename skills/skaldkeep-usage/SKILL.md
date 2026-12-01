@@ -3,9 +3,10 @@ name: skaldkeep-usage
 description: >-
   How to read and write a Skaldkeep campaign correctly through its MCP tools. Use whenever you
   work with Skaldkeep documents, NPCs, locations, quests, loot, PCs, companions, recaps,
-  snapshots, staging or the play schedule, e.g. "add this NPC to Skaldkeep", "update the quest", "what changed since last
-  session", "publish the batch", "hide this from the players", "opdater kampagnen", "find X in
-  Skaldkeep", or before any upsert_document, upsert_documents, append_to_document,
+  snapshots, staging, the play schedule or reschedule polls. Examples include "add this NPC to
+  Skaldkeep", "update the quest", "what changed since last session", "publish the batch", "hide
+  this from the players", "check the reschedule poll", "find en ny dato", "opdater kampagnen",
+  and "find X in Skaldkeep". Use before any upsert_document, upsert_documents, append_to_document,
   publish_staging_batch or create_campaign_snapshot call. Explains owner/slug addressing,
   staging and review batches, append_to_document versus get + upsert, visibility (player,
   dm_only, personal), the DM-only dm_notes field, optimistic concurrency, snapshots and
@@ -121,6 +122,20 @@ See [references/mcp-tools.md](references/mcp-tools.md#player-notifications-skald
   documents added, changed and removed since a snapshot. A campaign with no snapshot has no
   baseline - seed one ("Before Session 12") before publishing the first processed session.
 
+## Play schedule and reschedule polls
+
+- Call `get_play_schedule` to see upcoming play days and attendance. A day's `poll_id` points
+  to its open poll by original date. Check `open_polls` too for polls outside the day window.
+- Call `get_reschedule_poll` with that UUID. Summarize who can attend and when in the campaign's
+  timezone. Use `members` for names and `best_session` for each candidate's best full-length
+  option. Report missing answers separately from declines and identify required attendees.
+- Use **Play schedule > Find a new date** (**Spilleplan > Find en ny dato**) in the web app
+  to create, answer or propose dates in a poll, or to confirm the new session time. Both MCP
+  tools are read-only. The account-wide calendar feed is also configured in the web app.
+
+See [Play schedule and reschedule polls](references/mcp-tools.md#play-schedule-and-reschedule-polls)
+for the fields, attendance rules and how to interpret the results.
+
 ## Conventions
 
 - Slugs are lowercase and hyphenated (`brannoc-ashvale`, `session-12`). Link with `[[slug]]` or
@@ -134,8 +149,6 @@ See [references/mcp-tools.md](references/mcp-tools.md#player-notifications-skald
   filename. Attach recap audio with `upsert_recap(audio_media_id=...)`; a recap's cover is the
   session page's `portrait` unless `upsert_recap(cover=<image filename>)` sets its own. Read media with
   `list_media` / `get_media` (signed download links).
-- "When do we play next / who is away?": `get_play_schedule` (read-only; the schedule itself
-  is edited in the web app; the account-wide calendar feed is configured there too).
 - Bodies use H2 sections (`## Summary`, `## Events`); the app builds navigation from them.
 - Use plain hyphens rather than em/en dashes in text you write.
 - Use only tools the connected server lists. A missing tool means an older server: do the

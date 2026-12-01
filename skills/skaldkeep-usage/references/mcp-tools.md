@@ -11,9 +11,9 @@ exactly as they do in the web app. Denied calls name the missing capability. A t
 scoped to one campaign or left unscoped (all campaigns); an out-of-scope `campaign_slug`
 resolves as not-found.
 
-> Snapshot of the Skaldkeep server's tool definitions (52 tools, checked 2026-11-16 against server 0.5.0 (FastMCP 4.2)). Treat the
-> live server's instructions and each tool's own description as authoritative if they differ,
-> and use only the tools the connected server actually lists - a self-hosted instance may be older.
+> The tool names were checked on 2026-12-01 against Skaldkeep's `feature/mcp-reschedule-polls`
+> branch (53 tools). Use the connected server's instructions and tool descriptions as authoritative.
+> Discover the available tools on that server first, especially on older instances.
 
 ## Start here
 
@@ -33,7 +33,8 @@ resolves as not-found.
 | `get_loot_history(campaign_slug, slug)` | read | Revision-derived public inventory changes for one loot document, newest first. Covers custody, ownership, storage, container, attunement, quantity/charges, related quest and status; never returns bodies, `dm_notes`, arbitrary frontmatter or authors. Pending drafts are visible only with `write_dm_content`. |
 | `search_documents(campaign_slug, query, type=None, visibility=None, facets=None, limit=10)` | read | Hybrid **semantic + keyword** match when the instance has an embedding provider; keyword-only otherwise. `visibility` only ever narrows what the token may already see; `facets` are exact-match frontmatter key/value pairs and **require `type`**. Each hit carries a `match` kind (`semantic`/`keyword`). Limit capped at 50. |
 | `list_recaps(campaign_slug, session_slug=None)` | read | Session recaps (song lyrics / narration scripts), each with its `audio_media_id` and own `cover` filename (null = the session page's picture is used). |
-| `get_play_schedule(campaign_slug, until_weeks=8)` | read | The play schedule from today for 1-26 weeks: the rhythm (null when none is set) and one entry per play day - status `planned`/`cancelled`/`moved` (`moved_from` = original time), each member `table`/`online`/`away` (source default, absence or response), `at_risk`. `risk_reason` (`dm_away`/`too_few`) and `able_players` only with `manage_settings`; absence notes only for DM-content readers and the absent member. Attending members only (dm/scribe/player); viewers get not-found. |
+| `get_play_schedule(campaign_slug, until_weeks=8)` | read | Upcoming play days and attendance for 1-26 weeks from today, plus summaries of all open reschedule polls. See [Play schedule and reschedule polls](#play-schedule-and-reschedule-polls). |
+| `get_reschedule_poll(campaign_slug, poll_id)` | read | One reschedule poll by UUID, with candidate dates, answers and the best full-session time for each candidate. Same access rules as the play schedule. |
 | `list_companion_templates(campaign_slug, ruleset=None)` | read | Standard SRD 5.1 / 5.2.1 companion templates (CC-BY-4.0) that `add_companion` can copy. `ruleset` (`dnd5e-2014`/`dnd5e-2024`) defaults to the campaign's; with neither set both editions come back, each marked. Returns `{ruleset, attribution, templates}`; each template has `key`, `ruleset`, `name`, `kind`, `source`, `summary`, `statblock`, `body`. |
 | `list_media(campaign_slug, kind=None, q=None, limit=50, offset=0)` | read | Media the token may see (`kind` = `image`/`audio`/`video`/`pdf`, `q` = filename substring; limit max 200). Needs upload permission. Returns `items` (id, filename, mime, size, created_at, `download_url`), `total`, `next_offset`. |
 | `get_media(campaign_slug, media_id=None, filename=None)` | read | One file's metadata plus a signed `download_url` valid 10 minutes - fetch it with plain `curl -o`, no token needed. A `filename` resolves exactly like a `![[name]]` embed. Images up to 1 MB also come back inline so you can look at them. |
@@ -42,6 +43,66 @@ resolves as not-found.
 | `diff_since(campaign_slug, snapshot_name)` | read | Documents added/changed/removed since a named snapshot. |
 | `list_staging(campaign_slug)` | read | Documents staged for review (not yet published), grouped by batch (commit). Requires `write_player_content` (the DM or a scribe); without `read_dm_content` hidden (`dm_only`) staged documents are omitted. Use it to report what is waiting for a human to publish, or to confirm a batch label before `publish_staging_batch`. |
 | `list_snapshots(campaign_slug)` | read | Campaign snapshots (`name`, `created_at`), newest first. Use before creating a baseline and as the source for `diff_since`. |
+
+## Play schedule and reschedule polls
+
+Both reads require an attending campaign member (`dm`, `scribe` or `player`) and a PAT that
+covers the campaign. Viewers, non-members and out-of-scope campaigns get not found.
+
+### Schedule
+
+`get_play_schedule(campaign_slug, until_weeks=8)` reads 1-26 weeks from today. The rhythm is
+in `schedule` (null if unset). In `days`, `date` is the original rhythm date and `starts_at`
+is the effective start. A day is `planned`, `cancelled` or `moved` (`moved_from` is the original
+date). Member statuses are `table`, `online` or `away`, sourced from `default`, `absence` or
+`response`. The `at_risk` flag is visible to all attending members. `risk_reason` (`dm_away`
+or `too_few`) and `able_players` require `manage_settings`. Schedule absence notes are visible
+only to DM-content readers and the absent member.
+
+- `days[].poll_id` is the UUID of an open poll keyed by `days[].date`, or null.
+- `days[].statuses[].derived_from_poll_id` is the UUID of the confirmed poll that produced
+  that attendance status, or null.
+- `open_polls` includes open polls outside the requested window. Each entry has `id`,
+  `original_date`, `effective_date`, `source_status` (the day's status), and `candidates`
+  with `id` and `local_date`. `answered` counts required members who answered every active
+  candidate, `required` counts all required members, and `my_missing` counts active
+  candidates the token's user has yet to answer.
+
+### Poll detail
+
+Pass the poll UUID from `days[].poll_id` or `open_polls[].id` to
+`get_reschedule_poll(campaign_slug, poll_id)`. Retained closed and confirmed polls are
+also readable by ID. An expired open poll reads as `status: closed` with `close_reason: expired`.
+
+- The poll returns `id`, `original_date`, `effective_date`, `effective_start`, `status`
+  (`open`, `closed` or `confirmed`), `close_reason`, `created_by`, `optional_user_ids`,
+  `required_user_ids`, `duration_minutes` and `timezone`.
+- `members` gives `user_id`, `display_name` and `role`. `absences` gives `user_id`,
+  `start_date`, `end_date` and `online_ok` for absences covering candidate dates. Poll
+  detail omits absence notes.
+- Each candidate has `id`, `local_date`, `window_start_min`, `window_end_min`, `proposed_by`,
+  `expired`, `valid_starts`, `answers`, `slot_counts`, `common_window` and `best_session`.
+  Minute values are relative to local midnight in the poll's timezone.
+- Each answer has `user_id`, `kind` (`full` for the whole candidate window, `window` for
+  part of it, or `no` for unavailable), and nullable `window_start_min` and `window_end_min`.
+  A missing answer means availability is unknown.
+- `valid_starts` lists the starts that can still fit a full session. `slot_counts` counts
+  available required members for each 30-minute slot from `window_start_min`. A
+  `common_window` of `{start_min, end_min}` means everyone required can fit a full session
+  in that shared window. It is null if there is no such window.
+- `best_session` is null when there is no valid start. Otherwise it gives `start_min`,
+  `starts_at`, `ends_at`, and `can`, `cannot` and `missing`, each with `required` and
+  `optional` lists of user IDs. The server picks the start with the most required members
+  available for the full session, then the fewest required members unable to attend, then
+  the earliest start.
+
+Summarize live candidates by local date and time, resolving user IDs to names. Show any common
+window and the best full-session options, calling out required and optional attendees who can
+attend, cannot attend or still need to answer. Use the best time as a proposal while the poll
+is open. In the web app, use **Play schedule > Find a new date** (**Spilleplan > Find en ny dato**)
+to create a poll, answer, propose a date or confirm a move. Poll actions are available in the
+web app according to the member's permissions. If the connected server lacks poll reads,
+send the user to the same web page for the current results.
 
 ## Writing
 
@@ -160,5 +221,5 @@ page can produce separate notifications. Recaps are direct writes: changing
 player-visible. Do not toggle visibility just to refresh content.
 
 Live starts and play-schedule reminders/changes also notify through the app. The account-wide
-calendar feed is configured in the web app; `get_play_schedule` remains read-only. No MCP
-tools were added or renamed for notifications or the account-wide feed.
+calendar feed is configured in the web app. For attendance and poll reads, see
+[Play schedule and reschedule polls](#play-schedule-and-reschedule-polls).
