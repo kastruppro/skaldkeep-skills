@@ -52,9 +52,15 @@ covers the campaign. Viewers, non-members and out-of-scope campaigns get not fou
 ### Schedule
 
 `get_play_schedule(campaign_slug, until_weeks=8)` reads 1-26 weeks from today. The rhythm is
-in `schedule` (null if unset). In `days`, `date` is the original rhythm date and `starts_at`
-is the effective start. A day is `planned`, `cancelled` or `moved` (`moved_from` is the original
-date). Member statuses are `table`, `online` or `away`, sourced from `default`, `absence` or
+in `schedule` (null if unset). In `days`, `date` is the original rhythm date. A day is
+`planned`, `cancelled` or `moved` (`moved_from` is the original date). The day's `starts_at`,
+`ends_at` and `duration_minutes` give its effective session window and length. A moved day uses
+its custom length when set. In a REST override, `duration_minutes: null` inherits the rhythm
+length. Use the returned timestamps for summaries, including the end date when the session
+ends after midnight. Moves and RSVPs are handled on the web app's **Play schedule**
+(**Spilleplan**) page.
+
+Member statuses are `table`, `online` or `away`, sourced from `default`, `absence` or
 `response`. The `at_risk` flag is visible to all attending members. `risk_reason` (`dm_away`
 or `too_few`) and `able_players` require `manage_settings`. Schedule absence notes are visible
 only to DM-content readers and the absent member.

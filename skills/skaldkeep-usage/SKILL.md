@@ -124,8 +124,13 @@ See [references/mcp-tools.md](references/mcp-tools.md#player-notifications-skald
 
 ## Play schedule and reschedule polls
 
-- Call `get_play_schedule` to see upcoming play days and attendance. A day's `poll_id` points
-  to its open poll by original date. Check `open_polls` too for polls outside the day window.
+- Call `get_play_schedule` to see upcoming play days and attendance. Report the day's
+  `starts_at` and `ends_at` in the campaign's timezone, including when it ends the next day
+  (e.g. 20:00-01:00 the next day). Use the day timestamps directly so moved sessions with
+  a custom end time display correctly. Move a play day or RSVP on the web app's **Play schedule**
+  (**Spilleplan**) page.
+- A day's `poll_id` points to its open poll by original date. Check `open_polls` too for
+  polls outside the day window.
 - Call `get_reschedule_poll` with that UUID. Summarize who can attend and when in the campaign's
   timezone. Use `members` for names and `best_session` for each candidate's best full-length
   option. Report missing answers separately from declines and identify required attendees.
